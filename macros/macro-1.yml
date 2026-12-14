@@ -230,7 +230,7 @@ macroString: |-
   {%- endmacro -%}
 
     {#===========================================================================
-    Description: Builds a datatype-aware condition that's TRUE when the source and target values differ.
+    Description: Builds a datatype-aware condition that is TRUE when the source and target values differ.
     Input: src_expr (string), tgt_expr (string), data_type (string)
     Output: SQL boolean condition.
     ===========================================================================#}
@@ -975,7 +975,7 @@ macroString: |-
     Description:
       Generates the tags table option for a set of repeatable @tag(<tagName>, <tagValue>)
       annotations — pass config.tag. A tag key applied more than once keeps only its last @tag.
-      BigQuery takes tags inside the table's single OPTIONS(...) clause, so get_object_options_sql
+      BigQuery takes tags inside the table single OPTIONS(...) clause, so get_object_options_sql
       adds this entry there.
 
     Output:
@@ -1911,5 +1911,65 @@ macroString: |-
         {%- endif -%}
 
     {%- endmacro -%}
+
+  {#===========================================================================
+    sqlview_create_sql(state, objectPath): "Create View" — full CREATE OR REPLACE
+    VIEW with column comments, expiration_timestamp, COMMENT and WITH TAG.
+  ===========================================================================#}
+  {%- macro sqlview_create_sql(state, objectPath) -%}
+      {{ stage('Create View') }}
+      CREATE OR REPLACE VIEW {{ objectPath }}
+      (
+          {%- for col in state.columns %}
+              `{{ col.name }}`
+              {%- if col.tag %} WITH TAG ({{ tag_list(col.tag) }}){% endif %}
+              {%- if col.description | trim | length > 0 %} COMMENT '{{ col.description | escape }}'{% endif %}
+              {%- if not loop.last -%}, {%- endif %}
+          {%- endfor %}
+      )
+      {%- if sqlview_flag(state, 'changeTracking') | trim == 'true' %}
+      CHANGE_TRACKING = TRUE
+      {%- endif %}
+      {%- if sqlview_flag(state, 'copyGrants') | trim == 'true' %}
+      COPY GRANTS
+      {%- endif %}
+      {%- if state.node.description | trim | length > 0 %}
+      COMMENT = '{{ state.node.description | escape }}'
+      {%- endif %}
+      {%- if state.config.tag %}
+      WITH TAG ({{ tag_list(state.config.tag) }})
+      {%- endif %}
+      AS
+      {{ state.sources[0].cteString }}
+      SELECT {{ state.sources[0].selectModifier | default('', true) }}
+      {%- for col in state.sources[0].columns %}
+          {{ get_source_transform(col) }} AS "{{ col.name }}"
+          {%- if not loop.last -%}, {%- endif %}
+      {%- endfor %}
+      {{ state.sources[0].join }}
+      {%- set nsNodeVariables.metaDataChanged = true -%}
+  {%- endmacro -%}
+
+  {#===========================================================================
+    sqlview_ignored_annotations_check(): non-failing "Ignored Annotations: <node>" warning
+    listing columns with @notNull or @defaultValue — reserved annotations that a view
+    cannot apply. Creation continues.
+  ===========================================================================#}
+  {%- macro sqlview_ignored_annotations_check() -%}
+      {%- set ns = namespace(items=[]) -%}
+      {%- for col in columns -%}
+          {%- if col.nullable == false -%}
+              {%- set ns.items = ns.items + [col.name + `: @notNull`] -%}
+          {%- endif -%}
+          {%- if col.defaultValue is defined and col.defaultValue | string | trim | length > 0 -%}
+              {%- set ns.items = ns.items + [col.name + `: @defaultValue`] -%}
+          {%- endif -%}
+      {%- endfor -%}
+      {%- if ns.items | length > 0 %}
+          {{ test_stage('Ignored Annotations: ' + node.name, true) }}
+          -- @notNull and @defaultValue are not supported on views and are ignored: {{ ns.items | join(', ') }}
+          {{ fail_sql(false) }}
+      {%- endif %}
+  {%- endmacro -%}
 name: macro
 type: Macro
