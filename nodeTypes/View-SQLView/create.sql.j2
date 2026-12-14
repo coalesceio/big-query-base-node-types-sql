@@ -1,0 +1,72 @@
+{#
+    Copyright (c) 2026 Coalesce. All rights reserved.
+This script and its associated documentation are confidential and proprietary to Coalesce.
+Unauthorized reproduction, distribution, or disclosure of this material is strictly prohibited.
+Coalesce permits you to copy and modify this script for the purposes of using with Coalesce but does not permit copying or modification for any other purpose.
+#}
+{# == Node Type Name           : SQL View  == #}
+{# == Node Type Description    : Creates a BigQuery view from custom SQL; alters it in place where possible  == #}
+{#---------------------------------------------------------------------------------------------#}
+
+{#- Validate: @materializationType must be view (checked before the override below) #}
+{%- if desiredState %}
+    {{ validate_materialization_type(['view']) }}
+{%- endif %}
+
+{#- This node is always a view: point the shared nsNodeVariables at a view so the shared
+    macros drop / alter the view itself (not a table or its clone) #}
+{%- if desiredState %}
+    {%- set nsNodeVariables.desiredMatType = 'view' %}
+{%- endif %}
+{%- if currentState is defined and currentState %}
+    {%- set nsNodeVariables.currentMatType = 'view' %}
+{%- endif %}
+{%- if desiredState and currentState is defined and currentState %}
+    {%- set nsNodeVariables.alterObjectNameFullPath = nsNodeVariables.desObjectNameFullPath %}
+{%- endif %}
+
+{%- if desiredState %}
+
+    {# Validate: the same tag key applied twice to the node, or a @tag on a column (warning only) #}
+    {{ tag_check_duplicates() }}
+
+    {# Validate: @tableExpiration must be a date / datetime (a number of days stops the create; an expression only warns) #}
+    {{ validate_table_expiration() }}
+
+    {# Warn (non-failing): @notNull / @defaultValue are ignored on a view #}
+    {{ sqlview_ignored_annotations_check() }}
+
+    {%- if currentState is not defined or not currentState %}
+
+        {# First deploy #}
+        {{ sqlview_create_sql(desiredState, nsNodeVariables.desObjectNameFullPath) }}
+
+    {%- elif currentState != desiredState %}
+
+        {%- set pathChanged = nsNodeVariables.curObjectNameFullPath != nsNodeVariables.desObjectNameFullPath %}
+        {%- set coreChanged = sqlview_core_sql(currentState) != sqlview_core_sql(desiredState) %}
+
+        {%- if pathChanged %}
+            {# Renamed or moved: BigQuery cannot rename a view or move it to another dataset,
+               so drop the current view and create it at the new path #}
+            {{ object_drop_sql() }}
+            {{ sqlview_create_sql(desiredState, nsNodeVariables.desObjectNameFullPath) }}
+        {%- elif coreChanged %}
+            {# SQL or columns changed: recreate with the full definition #}
+            {{ sqlview_create_sql(desiredState, nsNodeVariables.desObjectNameFullPath) }}
+        {%- else %}
+            {# View options (description, tags, expiration) and column descriptions: alter in place #}
+            {{ sqlview_alter_sql() }}
+        {%- endif %}
+
+        {# Nothing above changed the view (e.g. only tests): record a metadata-only change #}
+        {{ alter_metadata_sql() }}
+
+    {%- endif %}
+
+{%- elif currentState is defined and currentState %}
+
+    {# Node deleted: drop the view #}
+    {{ object_drop_sql() }}
+
+{%- endif %}

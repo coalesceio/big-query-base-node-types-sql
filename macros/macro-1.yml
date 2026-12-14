@@ -1913,41 +1913,87 @@ macroString: |-
     {%- endmacro -%}
 
   {#===========================================================================
-    sqlview_create_sql(state, objectPath): "Create View" — full CREATE OR REPLACE
-    VIEW with column comments, expiration_timestamp, COMMENT and WITH TAG.
+    SECTION 8: SQL View
   ===========================================================================#}
-  {%- macro sqlview_create_sql(state, objectPath) -%}
-      {{ stage('Create View') }}
-      CREATE OR REPLACE VIEW {{ objectPath }}
-      (
-          {%- for col in state.columns %}
-              `{{ col.name }}`
-              {%- if col.tag %} WITH TAG ({{ tag_list(col.tag) }}){% endif %}
-              {%- if col.description | trim | length > 0 %} COMMENT '{{ col.description | escape }}'{% endif %}
-              {%- if not loop.last -%}, {%- endif %}
-          {%- endfor %}
-      )
-      {%- if sqlview_flag(state, 'changeTracking') | trim == 'true' %}
-      CHANGE_TRACKING = TRUE
-      {%- endif %}
-      {%- if sqlview_flag(state, 'copyGrants') | trim == 'true' %}
-      COPY GRANTS
-      {%- endif %}
-      {%- if state.node.description | trim | length > 0 %}
-      COMMENT = '{{ state.node.description | escape }}'
-      {%- endif %}
-      {%- if state.config.tag %}
-      WITH TAG ({{ tag_list(state.config.tag) }})
-      {%- endif %}
+
+  {#===========================================================================
+    sqlview_core_sql(state): the part of a view that can only change by recreating it —
+    the column list and the SELECT (CTE, DISTINCT, transforms, FROM/JOIN).
+    Column descriptions and the view OPTIONS (expiration_timestamp, tags, description)
+    are left out: they are altered in place.
+  ===========================================================================#}
+  {%- macro sqlview_core_sql(state) -%}
+      ( {%- for col in state.columns %}`{{ col.name }}`{%- if not loop.last -%}, {%- endif %}{%- endfor %} )
       AS
       {{ state.sources[0].cteString }}
       SELECT {{ state.sources[0].selectModifier | default('', true) }}
       {%- for col in state.sources[0].columns %}
-          {{ get_source_transform(col) }} AS "{{ col.name }}"
+          {{ get_source_transform(col) }} AS `{{ col.name }}`
+          {%- if not loop.last -%}, {%- endif %}
+      {%- endfor %}
+      {{ state.sources[0].join }}
+  {%- endmacro -%}
+
+  {#===========================================================================
+    sqlview_create_sql(state, objectPath): "Create View" — full CREATE OR REPLACE VIEW
+    with column descriptions and OPTIONS(expiration_timestamp, tags, description).
+  ===========================================================================#}
+  {%- macro sqlview_create_sql(state, objectPath) -%}
+      {{ stage('Create View', true, "sql", "create") }}
+      CREATE OR REPLACE VIEW {{ objectPath }}
+      (
+          {%- for col in state.columns %}
+              `{{ col.name }}`
+              {%- if col.description | trim | length > 0 %} OPTIONS(description = '{{ col.description | trim | escape }}'){% endif %}
+              {%- if not loop.last -%}, {%- endif %}
+          {%- endfor %}
+      )
+      {{ get_object_options_sql(state.config, state.node.description, false, state.columns, true) }}
+      AS
+      {{ state.sources[0].cteString }}
+      SELECT {{ state.sources[0].selectModifier | default('', true) }}
+      {%- for col in state.sources[0].columns %}
+          {{ get_source_transform(col) }} AS `{{ col.name }}`
           {%- if not loop.last -%}, {%- endif %}
       {%- endfor %}
       {{ state.sources[0].join }}
       {%- set nsNodeVariables.metaDataChanged = true -%}
+  {%- endmacro -%}
+
+  {#===========================================================================
+    sqlview_alter_sql(): in-place alters on the view, each only when it changed: the view
+    OPTIONS (expiration_timestamp, tags, description: only the changed ones, a removed one is
+    reset) and column descriptions. Columns are matched by id (the core is unchanged here).
+  ===========================================================================#}
+  {%- macro sqlview_alter_sql() -%}
+      {%- set viewPath = nsNodeVariables.desObjectNameFullPath -%}
+
+      {#- View options: expiration_timestamp, tags, description #}
+      {%- set viewOptionsAlter = view_options_alter_sql(currentState, desiredState) | trim -%}
+      {%- if viewOptionsAlter | length > 0 %}
+          {{ stage('Edit View Options') }}
+          ALTER VIEW {{ viewPath }}
+          SET {{ viewOptionsAlter }}
+          {%- set nsNodeVariables.metaDataChanged = true -%}
+      {%- endif %}
+
+      {#- Column descriptions #}
+      {%- for desCol in columns -%}
+          {%- set idMatch = namespace(items=[]) -%}
+          {{- match_columns_by_id(currentState.columns, desCol.id, idMatch) -}}
+          {%- if idMatch.items -%}
+              {%- set curCol = idMatch.items | first -%}
+              {%- set desColDesc = desCol.description | default('', true) | trim -%}
+              {%- set curColDesc = curCol.description | default('', true) | trim -%}
+              {%- if desColDesc != curColDesc %}
+                  {{ stage('Edit Column Description: ' + desCol.name) }}
+                  ALTER VIEW {{ viewPath }}
+                  ALTER COLUMN `{{ desCol.name }}`
+                  SET OPTIONS(description = {{ ("'" ~ (desColDesc | escape) ~ "'") if desColDesc | length > 0 else 'NULL' }})
+                  {%- set nsNodeVariables.metaDataChanged = true -%}
+              {%- endif %}
+          {%- endif -%}
+      {%- endfor -%}
   {%- endmacro -%}
 
   {#===========================================================================
@@ -1959,10 +2005,10 @@ macroString: |-
       {%- set ns = namespace(items=[]) -%}
       {%- for col in columns -%}
           {%- if col.nullable == false -%}
-              {%- set ns.items = ns.items + [col.name + `: @notNull`] -%}
+              {%- set ns.items = ns.items + [col.name + ': @notNull'] -%}
           {%- endif -%}
           {%- if col.defaultValue is defined and col.defaultValue | string | trim | length > 0 -%}
-              {%- set ns.items = ns.items + [col.name + `: @defaultValue`] -%}
+              {%- set ns.items = ns.items + [col.name + ': @defaultValue'] -%}
           {%- endif -%}
       {%- endfor -%}
       {%- if ns.items | length > 0 %}
