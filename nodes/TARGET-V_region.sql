@@ -4,6 +4,6 @@
 @description("view test node")
 SELECT
      `R_REGIONKEY` AS `R_REGIONKEY`,
-     `R_NAME` AS `R_NAME`,
+     `R_NAME` AS `R_NAME` @description("name column"),
      `R_COMMENT` AS `R_COMMENT`
 FROM {{ ref('SRC', 'region') }} `region`
