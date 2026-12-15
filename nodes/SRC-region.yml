@@ -1,0 +1,67 @@
+fileVersion: 1
+id: 9bb3fa1d-b8cc-4cd9-bb6a-d04f35c4afcc
+name: region
+operation:
+  database: ""
+  deployEnabled: true
+  description: ""
+  locationName: SRC
+  metadata:
+    columns:
+      - acceptedValues:
+          strictMatch: true
+          values: []
+        appliedColumnTests: {}
+        columnReference:
+          columnCounter: 65b26341-2f3f-4a2e-887c-d70f01fbe076
+          stepCounter: 9bb3fa1d-b8cc-4cd9-bb6a-d04f35c4afcc
+        config: {}
+        dataType: INT64
+        defaultValue: ""
+        description: ""
+        name: R_REGIONKEY
+        nullable: true
+        sourceColumnReferences:
+          - columnReferences: []
+            transform: ""
+        transform: ""
+      - acceptedValues:
+          strictMatch: true
+          values: []
+        appliedColumnTests: {}
+        columnReference:
+          columnCounter: 46a2545d-c834-47b7-b829-5d9341249b9e
+          stepCounter: 9bb3fa1d-b8cc-4cd9-bb6a-d04f35c4afcc
+        config: {}
+        dataType: STRING
+        defaultValue: ""
+        description: ""
+        name: R_NAME
+        nullable: true
+        sourceColumnReferences:
+          - columnReferences: []
+            transform: ""
+        transform: ""
+      - acceptedValues:
+          strictMatch: true
+          values: []
+        appliedColumnTests: {}
+        columnReference:
+          columnCounter: 8de07e42-d5ee-4904-8008-b5ef275229ce
+          stepCounter: 9bb3fa1d-b8cc-4cd9-bb6a-d04f35c4afcc
+        config: {}
+        dataType: STRING
+        defaultValue: ""
+        description: ""
+        name: R_COMMENT
+        nullable: true
+        sourceColumnReferences:
+          - columnReferences: []
+            transform: ""
+        transform: ""
+  name: region
+  schema: ""
+  sqlType: Source
+  type: sourceInput
+  version: 1
+type: Node

@@ -6,6 +6,6 @@ mappingDefinitions:
     schema: DE_SRC
   TARGET:
     database: cls-dev-bigquery
-    schema: DE_TGT
+    schema: DE_TGT_AN
 name: gbq_sql_view_pranjal
 type: Environment
