@@ -11,6 +11,6 @@ SELECT
      `R_NAME` AS `R_NAME` @description("region name") @inHash("GH_REGION", 2) @empty @accepted_values("'AFRICA'") @accepted_values("'AMERICA'") @accepted_values("'ASIA'") @accepted_values("'MIDDLE EAST'") @rejected_values("'ANTARCTICA'"),
      `R_COMMENT` AS `R_COMMENT`,
      CURRENT_TIMESTAMP() AS `LOAD_TS` @freshness(1, "DAY") @relative_time("<=", "EXPIRY_TS"),
-     TIMESTAMP_ADD(CURRENT_TIMESTAMP(), INTERVAL 30 DAY) AS `EXPIRY_TS`,
+     CAST(TIMESTAMP_ADD(CURRENT_TIMESTAMP(), INTERVAL 30 DAY) AS TIMESTAMP) AS `EXPIRY_TS`,
      CAST({{ get_hash("GH_REGION") }} AS STRING) AS `REGION_HASH`
 FROM {{ ref('SRC', 'region') }} `region`
