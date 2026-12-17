@@ -1514,8 +1514,9 @@ macroString: |-
 
   {#===========================================================================
     get_option_change_sql(option): the SET OPTIONS entry for one table option when it differs
-    between currentState and the node ('' when unchanged); a removed one is reset (NULL, tags = []).
-    option: partition_expiration_days, expiration_timestamp, tags, default_rounding_mode, description.
+    between currentState and the node ('' when unchanged); a removed one is reset to NULL.
+    option: partition_expiration_days, expiration_timestamp, default_rounding_mode, description.
+    Tags are altered by alter_tags_sql() instead.
     partition_expiration_days only applies to a time-partitioned table (not RANGE_BUCKET); the
     partition itself is unchanged here (a partition change recreates the table).
   ===========================================================================#}
@@ -1539,12 +1540,6 @@ macroString: |-
           {%- set desiredExpiration = get_expiration_timestamp_sql(config) | trim -%}
           {%- if currentExpiration != desiredExpiration -%}
               expiration_timestamp = {{ desiredExpiration if desiredExpiration | length > 0 else 'NULL' }}
-          {%- endif -%}
-      {%- elif option == 'tags' -%}
-          {%- set currentTags = get_tags_sql(currentState.config.tag) | trim -%}
-          {%- set desiredTags = get_tags_sql(config.tag) | trim -%}
-          {%- if currentTags != desiredTags -%}
-              {{ desiredTags if desiredTags | length > 0 else 'tags = []' }}
           {%- endif -%}
       {%- elif option == 'default_rounding_mode' -%}
           {%- set rm = namespace(current='', desired='') -%}
@@ -1591,13 +1586,52 @@ macroString: |-
   {%- endmacro -%}
 
   {#===========================================================================
+    alter_tags_sql(objectKind, objectPath, reapplyAll): tag alters on a table or view, compared by
+    fully-qualified key — "Remove <Kind> Tags" (tags -=) for the tags removed from the node and
+    "Edit <Kind> Tags" (tags +=, which also updates the value of an existing key) for the tags added
+    or whose value changed. reapplyAll=true (a table replaced by its clone: the copy drops the tags)
+    re-applies every tag on the node with tags +=. Nothing when no tag changed.
+    objectKind: 'Table' or 'View'. Used by alter_table_options_sql() and sqlview_alter_sql().
+  ===========================================================================#}
+  {%- macro alter_tags_sql(objectKind, objectPath, reapplyAll=false) -%}
+      {%- set curTags = namespace(entries=[]) -%}
+      {%- if not reapplyAll -%}
+          {{- get_unique_tags(currentState.config.tag, curTags) -}}
+      {%- endif -%}
+      {%- set desTags = namespace(entries=[]) -%}
+      {{- get_unique_tags(desiredState.config.tag, desTags) -}}
+      {%- set tagChanges = namespace(removed=[], upserted=[]) -%}
+      {%- for t in curTags.entries if desTags.entries | selectattr('key', 'equalto', t.key) | list | length == 0 -%}
+          {%- set tagChanges.removed = tagChanges.removed + ["('" ~ (t.key | replace("'", "\\'")) ~ "', '" ~ (t.value | replace("'", "\\'")) ~ "')"] -%}
+      {%- endfor -%}
+      {%- for t in desTags.entries if curTags.entries | selectattr('key', 'equalto', t.key) | selectattr('value', 'equalto', t.value) | list | length == 0 -%}
+          {%- set tagChanges.upserted = tagChanges.upserted + ["('" ~ (t.key | replace("'", "\\'")) ~ "', '" ~ (t.value | replace("'", "\\'")) ~ "')"] -%}
+      {%- endfor -%}
+
+      {%- if tagChanges.removed | length > 0 %}
+          {{ stage('Remove ' ~ objectKind ~ ' Tags') }}
+          ALTER {{ objectKind | upper }} {{ objectPath }}
+          SET OPTIONS(tags -= [{{ tagChanges.removed | join(', ') }}])
+          {%- set nsNodeVariables.metaDataChanged = true -%}
+      {%- endif %}
+
+      {%- if tagChanges.upserted | length > 0 %}
+          {{ stage('Edit ' ~ objectKind ~ ' Tags') }}
+          ALTER {{ objectKind | upper }} {{ objectPath }}
+          SET OPTIONS(tags += [{{ tagChanges.upserted | join(', ') }}])
+          {%- set nsNodeVariables.metaDataChanged = true -%}
+      {%- endif %}
+  {%- endmacro -%}
+
+  {#===========================================================================
     alter_table_options_sql(): "Edit Table Options" — one SET OPTIONS(...) on the live table with
-    only these three options, never any other:
-      * no clone (only these three changed, in any combination): the ones that changed — no table
-        copy for a metadata change; a removed one is reset (NULL, tags = []);
-      * after the clone replaced the live table (any other change): the table expiration and the
-        tags set on the node (the copy drops them), plus the partition expiration when it changed
-        (the copy keeps the live table's own value).
+    only these two options, never any other, then the tag alters (alter_tags_sql()):
+      * no clone (only these options / tags changed, in any combination): the ones that changed — no
+        table copy for a metadata change; a removed option is reset to NULL; tags removed with
+        tags -=, added / changed with tags +=;
+      * after the clone replaced the live table (any other change): the table expiration and every
+        tag set on the node (the copy drops them, tags re-applied with tags +=), plus the partition
+        expiration when it changed (the copy keeps the live table's own value).
     Nothing when none applies. Call after alter_clone_swap_sql(), before alter_delete_clone_sql().
   ===========================================================================#}
   {%- macro alter_table_options_sql() -%}
@@ -1611,17 +1645,11 @@ macroString: |-
           {%- if expiration | length > 0 -%}
               {%- set ns.items = ns.items + ['expiration_timestamp = ' ~ expiration] -%}
           {%- endif -%}
-          {%- set tagsOption = get_tags_sql(config.tag) | trim -%}
-          {%- if tagsOption | length > 0 -%}
-              {%- set ns.items = ns.items + [tagsOption] -%}
-          {%- endif -%}
       {%- else -%}
-          {%- for option in ['expiration_timestamp', 'tags'] -%}
-              {%- set item = get_option_change_sql(option) | trim -%}
-              {%- if item | length > 0 -%}
-                  {%- set ns.items = ns.items + [item] -%}
-              {%- endif -%}
-          {%- endfor -%}
+          {%- set item = get_option_change_sql('expiration_timestamp') | trim -%}
+          {%- if item | length > 0 -%}
+              {%- set ns.items = ns.items + [item] -%}
+          {%- endif -%}
       {%- endif -%}
       {%- if ns.items | length > 0 %}
           {{ stage('Edit Table Options') }}
@@ -1629,6 +1657,9 @@ macroString: |-
           SET OPTIONS({{ ns.items | join(', ') }})
           {%- set nsNodeVariables.metaDataChanged = true -%}
       {%- endif %}
+
+      {#- Tags: removed -> tags -=, added / changed -> tags +=; all of them again after Replace Table #}
+      {{ alter_tags_sql('Table', nsNodeVariables.desObjectNameFullPath, nsNodeVariables.tableReplaced) }}
   {%- endmacro -%}
 
   {#===========================================================================
@@ -1966,6 +1997,8 @@ macroString: |-
     OPTIONS (expiration_timestamp, description: only the changed ones, a removed one is reset),
     tags (only the removed ones with tags -=, only the added / changed ones with tags +=) and
     column descriptions. Columns are matched by id (the core is unchanged here).
+    Also used by the view branch of the Work, Dimension and Fact create templates when only
+    the view options changed (their column descriptions are part of the definition, so none differ here).
   ===========================================================================#}
   {%- macro sqlview_alter_sql() -%}
       {%- set viewPath = nsNodeVariables.desObjectNameFullPath -%}
@@ -1979,32 +2012,8 @@ macroString: |-
           {%- set nsNodeVariables.metaDataChanged = true -%}
       {%- endif %}
 
-      {#- Tags, compared by fully-qualified key: removed -> tags -=, added or value changed -> tags += #}
-      {%- set curTags = namespace(entries=[]) -%}
-      {{- get_unique_tags(currentState.config.tag, curTags) -}}
-      {%- set desTags = namespace(entries=[]) -%}
-      {{- get_unique_tags(desiredState.config.tag, desTags) -}}
-      {%- set tagChanges = namespace(removed=[], upserted=[]) -%}
-      {%- for t in curTags.entries if desTags.entries | selectattr('key', 'equalto', t.key) | list | length == 0 -%}
-          {%- set tagChanges.removed = tagChanges.removed + ["('" ~ (t.key | replace("'", "\\'")) ~ "', '" ~ (t.value | replace("'", "\\'")) ~ "')"] -%}
-      {%- endfor -%}
-      {%- for t in desTags.entries if curTags.entries | selectattr('key', 'equalto', t.key) | selectattr('value', 'equalto', t.value) | list | length == 0 -%}
-          {%- set tagChanges.upserted = tagChanges.upserted + ["('" ~ (t.key | replace("'", "\\'")) ~ "', '" ~ (t.value | replace("'", "\\'")) ~ "')"] -%}
-      {%- endfor -%}
-
-      {%- if tagChanges.removed | length > 0 %}
-          {{ stage('Remove View Tags') }}
-          ALTER VIEW {{ viewPath }}
-          SET OPTIONS(tags -= [{{ tagChanges.removed | join(', ') }}])
-          {%- set nsNodeVariables.metaDataChanged = true -%}
-      {%- endif %}
-
-      {%- if tagChanges.upserted | length > 0 %}
-          {{ stage('Edit View Tags') }}
-          ALTER VIEW {{ viewPath }}
-          SET OPTIONS(tags += [{{ tagChanges.upserted | join(', ') }}])
-          {%- set nsNodeVariables.metaDataChanged = true -%}
-      {%- endif %}
+      {#- Tags: removed -> tags -=, added / changed -> tags += #}
+      {{ alter_tags_sql('View', viewPath) }}
 
       {#- Column descriptions #}
       {%- for desCol in columns -%}

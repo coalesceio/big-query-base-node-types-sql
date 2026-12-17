@@ -51,10 +51,9 @@ Coalesce permits you to copy and modify this script for the purposes of using wi
 
         {%- elif viewOptionsAlter | length > 0 %}
 
-            {# Definition unchanged, options changed: one ALTER with only the changed options (a removed one is reset to NULL, tags to []) #}
-            {{ stage('Edit View Options') }}
-            ALTER VIEW {{ nsNodeVariables.desObjectNameFullPath }}
-            SET {{ viewOptionsAlter }}
+            {# Definition unchanged, options changed: alter in place — changed options (a removed one is reset to NULL),
+               removed tags with tags -=, added / changed tags with tags += #}
+            {{ sqlview_alter_sql() }}
 
         {%- elif currentState != desiredState %}
 
