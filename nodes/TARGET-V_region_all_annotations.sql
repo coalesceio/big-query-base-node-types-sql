@@ -3,7 +3,7 @@
 @materializationType("view")
 @description("view node with all annotations")
 @tableExpiration("2026-12-31")
-@tag("env", "dev")
+@tag("env", "prod")
 @tests("SELECT * FROM {{ ref('SRC', 'region') }} WHERE R_REGIONKEY IS NULL", true, "Before")
 @tests("SELECT * FROM {{ ref_no_link('TARGET', 'V_region_all_annotations') }} WHERE R_NAME IS NULL", true, "After")
 SELECT

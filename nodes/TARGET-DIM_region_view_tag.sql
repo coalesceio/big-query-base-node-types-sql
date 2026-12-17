@@ -2,7 +2,7 @@
 @nodeType("SQLDimension")
 @materializationType("view")
 @tag("cost_center", "finance")
-@tag("env", "dev")
+@tag("env", "prod")
 SELECT
     CAST("0" AS STRING)                      AS `DIM_region_KEY`      @id("5f32f8") @isSurrogateKey @defaultValue("GENERATE_UUID()"),
     `R_REGIONKEY`                            AS `R_REGIONKEY`         @id("98ec02") @isBusinessKey,
