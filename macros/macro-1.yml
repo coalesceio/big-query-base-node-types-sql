@@ -1258,12 +1258,13 @@ macroString: |-
   {%- endmacro -%}
 
   {#===========================================================================
-    view_options_alter_sql(currentState, desiredState): OPTIONS(...) with only the view options that changed
+    view_options_alter_sql(currentState, desiredState, withTags): OPTIONS(...) with only the view options that changed
     between the two states — expiration_timestamp, tags, description; a removed one is reset (NULL, tags = []).
     '' when none changed. Options left out keep their value, so a tag change does not re-evaluate an expression
     @tableExpiration. Used by the view branch of the create templates for ALTER VIEW ... SET.
+    withTags=false leaves tags out (sqlview_alter_sql() alters them itself with tags -= / tags +=).
   ===========================================================================#}
-  {%- macro view_options_alter_sql(currentState, desiredState) -%}
+  {%- macro view_options_alter_sql(currentState, desiredState, withTags=true) -%}
       {%- set ns = namespace(items=[]) -%}
 
       {%- set currentExpiration = get_expiration_timestamp_sql(currentState.config) | trim -%}
@@ -1274,7 +1275,7 @@ macroString: |-
 
       {%- set currentTags = get_tags_sql(currentState.config.tag) | trim -%}
       {%- set desiredTags = get_tags_sql(desiredState.config.tag) | trim -%}
-      {%- if currentTags != desiredTags -%}
+      {%- if withTags and currentTags != desiredTags -%}
           {%- set ns.items = ns.items + [desiredTags if desiredTags | length > 0 else 'tags = []'] -%}
       {%- endif -%}
 
@@ -1962,18 +1963,46 @@ macroString: |-
 
   {#===========================================================================
     sqlview_alter_sql(): in-place alters on the view, each only when it changed: the view
-    OPTIONS (expiration_timestamp, tags, description: only the changed ones, a removed one is
-    reset) and column descriptions. Columns are matched by id (the core is unchanged here).
+    OPTIONS (expiration_timestamp, description: only the changed ones, a removed one is reset),
+    tags (only the removed ones with tags -=, only the added / changed ones with tags +=) and
+    column descriptions. Columns are matched by id (the core is unchanged here).
   ===========================================================================#}
   {%- macro sqlview_alter_sql() -%}
       {%- set viewPath = nsNodeVariables.desObjectNameFullPath -%}
 
-      {#- View options: expiration_timestamp, tags, description #}
-      {%- set viewOptionsAlter = view_options_alter_sql(currentState, desiredState) | trim -%}
+      {#- View options: expiration_timestamp, description (tags below) #}
+      {%- set viewOptionsAlter = view_options_alter_sql(currentState, desiredState, false) | trim -%}
       {%- if viewOptionsAlter | length > 0 %}
           {{ stage('Edit View Options') }}
           ALTER VIEW {{ viewPath }}
           SET {{ viewOptionsAlter }}
+          {%- set nsNodeVariables.metaDataChanged = true -%}
+      {%- endif %}
+
+      {#- Tags, compared by fully-qualified key: removed -> tags -=, added or value changed -> tags += #}
+      {%- set curTags = namespace(entries=[]) -%}
+      {{- get_unique_tags(currentState.config.tag, curTags) -}}
+      {%- set desTags = namespace(entries=[]) -%}
+      {{- get_unique_tags(desiredState.config.tag, desTags) -}}
+      {%- set tagChanges = namespace(removed=[], upserted=[]) -%}
+      {%- for t in curTags.entries if desTags.entries | selectattr('key', 'equalto', t.key) | list | length == 0 -%}
+          {%- set tagChanges.removed = tagChanges.removed + ["('" ~ (t.key | replace("'", "\\'")) ~ "', '" ~ (t.value | replace("'", "\\'")) ~ "')"] -%}
+      {%- endfor -%}
+      {%- for t in desTags.entries if curTags.entries | selectattr('key', 'equalto', t.key) | selectattr('value', 'equalto', t.value) | list | length == 0 -%}
+          {%- set tagChanges.upserted = tagChanges.upserted + ["('" ~ (t.key | replace("'", "\\'")) ~ "', '" ~ (t.value | replace("'", "\\'")) ~ "')"] -%}
+      {%- endfor -%}
+
+      {%- if tagChanges.removed | length > 0 %}
+          {{ stage('Remove View Tags') }}
+          ALTER VIEW {{ viewPath }}
+          SET OPTIONS(tags -= [{{ tagChanges.removed | join(', ') }}])
+          {%- set nsNodeVariables.metaDataChanged = true -%}
+      {%- endif %}
+
+      {%- if tagChanges.upserted | length > 0 %}
+          {{ stage('Edit View Tags') }}
+          ALTER VIEW {{ viewPath }}
+          SET OPTIONS(tags += [{{ tagChanges.upserted | join(', ') }}])
           {%- set nsNodeVariables.metaDataChanged = true -%}
       {%- endif %}
 
