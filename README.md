@@ -9,6 +9,7 @@ The BigQuery Base Node Types - SQL Package includes:
 * [Work](#work)
 * [Dimension](#dimension)
 * [Fact](#fact)
+* [View](#view)
 
 Concepts shared across every node type — BigQuery prerequisites, partitioning, clustering, table options, tags, hash columns, data quality tests, known limitations and usage examples — are documented once in [Common Reference](#common-reference) and linked to from each node type below.
 
@@ -30,43 +31,43 @@ A side-by-side view of which annotations each node type supports, so it's easy t
 
 ### Node Annotations Matrix
 
-| Annotation | Work | Dimension | Fact |
-|---|---|---|---|
-| `@materializationType` | table / view | table / view | table / view |
-| `@writeMode` | ✅ | ✅ | ✅ |
-| `@mergeStrategy` | ➖ | ✅<br/>* changeTracking<br/>* lastModified<br/>* upsert | ✅<br/>* changeTracking<br/>* lastModified<br/>* upsert<br/>* allColumnMatch |
-| `@zeroKey` (node-level) | ➖ | ✅ | ➖ |
-| `@partitionBy` (node-level) | ✅ | ✅ | ✅ |
-| `@partitionExpirationDays` | ✅ | ✅ | ✅ |
-| `@tableExpiration` | ✅ | ✅ | ✅ |
-| `@defaultRoundingMode` | ✅ | ✅ | ✅ |
-| `@tag` | ✅ | ✅ | ✅ |
-| `@disableTests` | ✅ | ✅ | ✅ |
-| `@tests` | ✅ | ✅ | ✅ |
-| `@preSQL` | ✅ | ✅ | ✅ |
-| `@postSQL` | ✅ | ✅ | ✅ |
-| Target Load | (TRUNCATE) INSERT | (TRUNCATE) MERGE | (TRUNCATE) MERGE/INSERT |
+| Annotation | Work | Dimension | Fact | View |
+|---|---|---|---|---|
+| `@materializationType` | table / view | table / view | table / view | view |
+| `@writeMode` | ✅ | ✅ | ✅ | ➖ |
+| `@mergeStrategy` | ➖ | ✅<br/>* changeTracking<br/>* lastModified<br/>* upsert | ✅<br/>* changeTracking<br/>* lastModified<br/>* upsert<br/>* allColumnMatch | ➖ |
+| `@zeroKey` (node-level) | ➖ | ✅ | ➖ | ➖ |
+| `@partitionBy` (node-level) | ✅ | ✅ | ✅ | ➖ |
+| `@partitionExpirationDays` | ✅ | ✅ | ✅ | ➖ |
+| `@tableExpiration` | ✅ | ✅ | ✅ | ✅ |
+| `@defaultRoundingMode` | ✅ | ✅ | ✅ | ➖ |
+| `@tag` | ✅ | ✅ | ✅ | ✅ |
+| `@disableTests` | ✅ | ✅ | ✅ | ✅ |
+| `@tests` | ✅ | ✅ | ✅ | ✅ |
+| `@preSQL` | ✅ | ✅ | ✅ | ➖ |
+| `@postSQL` | ✅ | ✅ | ✅ | ➖ |
+| Target Load | (TRUNCATE) INSERT | (TRUNCATE) MERGE | (TRUNCATE) MERGE/INSERT | none (tests only) |
 
 ### Column Annotations Matrix
 
-| Annotation | Work | Dimension | Fact |
-|---|---|---|---|
-| `@id` ***(required)*** | ➖ | ✅ | ✅ |
-| `@isBusinessKey` | ➖ | ✅<br/>***(required)*** | ✅<br/>***(conditional)*** ³ |
-| `@isChangeTracking` | ➖ | ✅ | ➖ |
-| `@lastModifiedTracking` | ➖ | ✅ | ✅ |
-| `@zeroKey` (column-level) | ➖ | ✅ | ➖ |
-| `@isSurrogateKey` | ➖ | ✅ | ➖ |
-| `@isSystemVersion` | ➖ | ✅ | ➖ |
-| `@isSystemCurrentFlag` | ➖ | ✅ | ➖ |
-| `@isSystemCreateDate` | ➖ | ✅ | ✅ |
-| `@isSystemUpdateDate` | ➖ | ✅ | ✅ |
-| `@isSystemEndDate` | ➖ | ✅ | ➖ |
-| `@partitionBy` (column-level) | ✅ | ✅ | ✅ |
-| `@clusterKey` | ✅ | ✅ | ✅ |
-| `@primaryKey` | ✅ | ✅ | ✅ |
-| `@inHash` | ✅ | ✅ | ✅ |
-| all column tests | ✅ | ✅ | ✅ |
+| Annotation | Work | Dimension | Fact | View |
+|---|---|---|---|---|
+| `@id` ***(required)*** | ➖ | ✅ | ✅ | ➖ |
+| `@isBusinessKey` | ➖ | ✅<br/>***(required)*** | ✅<br/>***(conditional)*** ³ | ➖ |
+| `@isChangeTracking` | ➖ | ✅ | ➖ | ➖ |
+| `@lastModifiedTracking` | ➖ | ✅ | ✅ | ➖ |
+| `@zeroKey` (column-level) | ➖ | ✅ | ➖ | ➖ |
+| `@isSurrogateKey` | ➖ | ✅ | ➖ | ➖ |
+| `@isSystemVersion` | ➖ | ✅ | ➖ | ➖ |
+| `@isSystemCurrentFlag` | ➖ | ✅ | ➖ | ➖ |
+| `@isSystemCreateDate` | ➖ | ✅ | ✅ | ➖ |
+| `@isSystemUpdateDate` | ➖ | ✅ | ✅ | ➖ |
+| `@isSystemEndDate` | ➖ | ✅ | ➖ | ➖ |
+| `@partitionBy` (column-level) | ✅ | ✅ | ✅ | ➖ |
+| `@clusterKey` | ✅ | ✅ | ✅ | ➖ |
+| `@primaryKey` | ✅ | ✅ | ✅ | ➖ |
+| `@inHash` | ✅ | ✅ | ✅ | ✅ |
+| all column tests | ✅ | ✅ | ✅ | ✅ |
 
 > See [Column-Level Data Quality Tests](#column-level-data-quality-tests) for the shared quality-test annotations in the last row. BigQuery has no column-level tags — a `@tag` on a column is not applied and only raises a warning.
 >
@@ -180,7 +181,7 @@ After the Work Node has been deployed for the first time into a target Environme
 
 Changes to columns, the primary key, the table name, the description or the rounding mode alter the Work Table through an internal clone, whether made individually or all together. BigQuery cannot swap tables, so the changes are made on the clone, which is then copied back over the live table (the pattern the BigQuery YAML node types use) — a failure leaves the live table untouched.
 
-When **only** the table expiration, the tags and / or the partition expiration change (in any combination), there is no clone: a single **Edit Table Options** sets the changed ones on the live table.
+When **only** the table expiration, the tags and / or the partition expiration change (in any combination), there is no clone: **Edit Table Options** sets the changed expirations on the live table, and **Remove Table Tags** / **Edit Table Tags** change only the tags that were removed, added or changed.
 
 The following stages are executed, in this order (each one only when needed):
 
@@ -196,10 +197,12 @@ The following stages are executed, in this order (each one only when needed):
 | **Rename Column** | Renames a column whose `@id` is unchanged |
 | **Delete Column** | Drops removed columns |
 | **Add Primary Key** | Adds the new primary key on the clone |
-| **Alter Table Options** | One `SET OPTIONS(...)` on the clone with the **description** and / or the **rounding mode** when they changed (NULL when removed) — the copy in **Replace Table** carries these two over. The table expiration, tags and partition expiration are never set here |
+| **Alter Table Options** | One `SET OPTIONS(...)` on the clone with the **description** and / or the **rounding mode** when they changed (NULL when removed) — the copy in **Replace Table** carries these two over. The table expiration, tags and partition expiration are never set here — see **Edit Table Options** and **Edit Table Tags** |
 | **Replace Table** | Copies the altered clone back over the live table (`CREATE OR REPLACE TABLE … COPY`) — or to the new name when the table is renamed |
 | **Delete Table** | Drops the old table after a rename |
-| **Edit Table Options** | One `SET OPTIONS(...)` on the live table with only the **table expiration**, the **tags** and the **partition expiration** — never any other option. After **Replace Table**: the table expiration and tags set on the node (the copy drops them) and the partition expiration when it changed (the copy keeps the live table's own value). With no clone (only these three changed): just the ones that changed, a removed one reset (NULL, tags to `[]`) |
+| **Edit Table Options** | One `SET OPTIONS(...)` on the live table with only the **table expiration** and the **partition expiration** — never any other option. After **Replace Table**: the table expiration set on the node (the copy drops it) and the partition expiration when it changed (the copy keeps the live table's own value). With no clone: just the ones that changed, a removed one reset to NULL |
+| **Remove Table Tags** | No clone only — `ALTER TABLE … SET OPTIONS(tags -= [...])` with only the tags removed from the node; the other tags are kept |
+| **Edit Table Tags** | `ALTER TABLE … SET OPTIONS(tags += [...])`. With no clone: only the tags added or whose value changed (`+=` updates the value of an existing key). After **Replace Table**: every tag on the node, because the copy drops them |
 | **Delete Clone** | Last stage — drops the internal clone once the table is replaced and its options are set |
 
 > **Note:** Work columns have no `@id`, so a column's name is its id: renaming a column drops it and adds a new one, which loses its data.
@@ -229,7 +232,9 @@ This happens when:
 | **Stage** | **Description** |
 |-----------|----------------|
 | **Create Work View** | The view definition changed (columns, transforms, joins, column descriptions): CREATE OR REPLACE VIEW with the new definition |
-| **Edit View Options** | Only the view's OPTIONS changed (description, `@tableExpiration`, `@tag`): one `ALTER VIEW … SET OPTIONS(...)` with only the changed options; the others keep their values |
+| **Edit View Options** | Only the view's description and / or `@tableExpiration` changed: one `ALTER VIEW … SET OPTIONS(...)` with only the changed options (a removed one reset to NULL); the others keep their values |
+| **Remove View Tags** | Tags were removed from the node: `ALTER VIEW … SET OPTIONS(tags -= [...])` with only the removed tags; the other tags are kept |
+| **Edit View Tags** | Tags were added, or a tag's value changed: `ALTER VIEW … SET OPTIONS(tags += [...])` with only those tags (`+=` updates the value of an existing key) |
 | **Drop Current view - \<name\>** + **Create Work View** | The view is renamed or moved: the old view is dropped and the new one created |
 | **Metadata Update-Default** | Only tests or run settings changed (`@tests`, column tests, `@disableTests`, `@writeMode`, …) — the view is not recreated or altered |
 
@@ -780,13 +785,118 @@ If a Fact Node is deleted from a SQL Workspace, that SQL Workspace is committed 
 
 ---
 
+## View
+
+The View node is a SQL-first view within Coalesce: it creates a BigQuery view from the node's SELECT (CTEs included) and stores no data. Use it to expose a transformation, a join or a reporting layer without materializing it, while still running the built-in column- and node-level data quality tests against the view on every run. The node is always a view, and on redeploy it is altered in place wherever BigQuery allows — the description, expiration, tags and column descriptions change without recreating the view.
+
+### View Node Configuration
+
+The View Node type has three configuration groups:
+
+* [General](#view-general-options)
+* [Node Annotations](#view-node-annotations)
+* [Column Annotations](#view-column-annotations)
+
+#### View General Options
+
+| **Property** | **Description** |
+|----------|-------------|
+| **Storage Location** | Storage Location (BigQuery project and dataset) where the view will be created |
+| **Node Type** | Read-only: the node type's name and ID — **View** (`SQLView`). Set from `@nodeType` when the node is created. |
+
+### View Node Annotations
+
+| **Annotation** | **Summary** |
+|---|---|
+| `@id(id)` ***(reserved)*** | Unique identifier for the node.<br/>Static and auto-generated when the node is created — not meant to be edited. |
+| `@nodeType(type)` ***(reserved)*** | Identifies the node's type.<br/>Set automatically based on the node type chosen when the node is created. |
+| `@description(text)` ***(reserved)*** | View description.<br/>Can be edited via this annotation or in the node description field below the node name in the UI.<br/>Example: `@description("View description")` |
+| [`@materializationType(type)`](#materializationtype) | Always `view` — any other value stops the deployment and the run. |
+| `@deployDisabled` ***(reserved)*** | Excludes this node from deployment. |
+| [`@tableExpiration(value)`](#tableexpiration) | When BigQuery deletes the view. |
+| [`@tag(tagName, tagValue)`](#tag) ***(repeatable)*** | Applies a Resource Manager tag to the view. |
+| [`@disableTests`](#disabletests) **²** | Controls whether configured tests are skipped. |
+| [`@tests(querySQL, continueOnFailure?, runOrder?)`](#tests) **²** ***(repeatable)*** | Node-level data quality test. |
+
+> A view has no load and no storage, so `@writeMode`, `@preSQL`, `@postSQL`, `@partitionBy`, `@partitionExpirationDays` and `@defaultRoundingMode` are not available on this node type.
+
+### View Column Annotations
+
+| **Annotation** | **Summary** |
+|---|---|
+| `@description(<text>)` ***(reserved)*** | Adds column description.<br/>Example: `@description("timestamp column")` |
+| `@notNull` ***(reserved)*** | **Ignored** — a view cannot enforce NOT NULL; raises the non-failing **Ignored Annotations** warning. |
+| `@defaultValue(<value>)` ***(reserved)*** | **Ignored** — a view has no column defaults; raises the non-failing **Ignored Annotations** warning. |
+| [`@inHash("<hashName>", <hashOrder>)`](#inhash) **¹** ***(repeatable)*** | Marks a column as an input to a generated hash key. |
+
+> Details for each annotation are in the [Annotation Reference](#annotation-reference).
+
+>**Note:** Quoting matters when writing `@tests` — see [Quoting Inside Annotations](#quoting-inside-annotations).
+
+🚦 The full set of column-level data quality tests (`@not_null`, `@uniqueness`, `@empty`, `@accepted_values`, `@rejected_values`, `@min_max`, `@min_value`, `@max_value`, `@freshness`, `@relative_time`) applies to View columns exactly as described in [Column-Level Data Quality Tests](#column-level-data-quality-tests). They run against the view on **Run**, not on Create.
+
+---
+
+### View Deployment
+
+Every deployment of a View node first runs these checks before any change in BigQuery. A failing check stops the deployment; a warning does not:
+
+| **Stage** | **Description** |
+|-----------|----------------|
+| **Unsupported Materialization Type: \<node\>** | `@materializationType` is not `view` — stops the deployment and the run |
+| **Warning: Duplicate Tags Found: \<node\>** | Non-failing — the same tag key applied more than once on the node; the last `@tag` for that key is applied |
+| **Warning: Column Tags Ignored: \<node\>** | Non-failing — a `@tag` on a column is not applied, because BigQuery has no column-level tags |
+| **Invalid configuration: tableExpiration** | `@tableExpiration` is a number of days (not supported) or not a valid date, datetime or expression (e.g. `"abc"`) — stops the deployment with the reason as the error message |
+| **Warning: tableExpiration Expression** | Non-failing — `@tableExpiration` is a SQL expression, not a fixed date / datetime: it is evaluated each time the view is created or its options are sent |
+| **Ignored Annotations: \<node\>** | Non-failing — lists the columns carrying `@notNull` or `@defaultValue`, which a view cannot apply |
+
+#### View Initial Deployment
+
+| **Stage** | **Description** |
+|-----------|----------------|
+| **Create View** | Executes a CREATE OR REPLACE VIEW statement, with column descriptions and OPTIONS (description, expiration, tags) |
+
+#### View Load
+
+There is no load — the view is built by Create. A Run only executes the configured tests:
+
+| **Stage** | **Description** |
+|-----------|----------------|
+| **Pre Load Test `<n>`** | Node-level `@tests(..., "Before")` tests, in the order they appear. |
+| **Load Skipped for View** | No data is loaded into a view. |
+| **`<column>: <test>` \| Post Load Test `<n>`** | Column-level data quality tests and node-level `@tests(..., "After")` tests, run against the view. |
+
+#### View Redeployment
+
+After the View has been deployed for the first time into a target Environment, subsequent deployments alter it in place where possible, and recreate it only when its definition changes. Each stage runs only when needed:
+
+| **Stage** | **Description** |
+|-----------|----------------|
+| **Create View** | The definition changed (column list, transforms, joins, CTEs, DISTINCT): CREATE OR REPLACE VIEW with the full new definition, including its options and tags |
+| **Drop Current view - \<name\>** + **Create View** | The view is renamed or moved to another dataset. BigQuery cannot rename or move a view, so the old view is dropped and the new one created — permissions granted directly on the old view are not carried over |
+| **Edit View Options** | The description and / or `@tableExpiration` changed: `ALTER VIEW … SET OPTIONS(...)` with only the changed options (a removed one reset to NULL) |
+| **Remove View Tags** | Tags were removed from the node: `ALTER VIEW … SET OPTIONS(tags -= [...])` with only the removed tags; the other tags are kept |
+| **Edit View Tags** | Tags were added, or a tag's value changed: `ALTER VIEW … SET OPTIONS(tags += [...])` with only those tags (`+=` updates the value of an existing key) |
+| **Edit Column Description: \<column\>** | A column description changed: `ALTER VIEW … ALTER COLUMN … SET OPTIONS(description = …)`, NULL when removed |
+| **Metadata Update-Default** | Only tests changed (`@tests`, column tests, `@disableTests`) — the view is not recreated or altered |
+
+### Removing a View Node
+
+If a View Node is deleted from a SQL Workspace, that SQL Workspace is committed to Git and that commit deployed to a higher-level Environment, then the view in the target Environment will be dropped:
+
+| **Stage** | **Description** |
+|-----------|----------------|
+| **Drop Current view - \<name\>** | Drops the target view in BigQuery |
+
+---
+
 ## Common Reference
 
 Concepts and reusable building blocks that apply across every node type in this package.
 
 ### Annotation Reference
 
-Annotations shared by Work, Dimension and Fact, described once. Where a node type behaves differently, its variant is shown under its own label.
+Annotations shared by Work, Dimension, Fact and View, described once. Where a node type behaves differently, its variant is shown under its own label.
 
 #### Node Annotations
 
@@ -801,6 +911,7 @@ Annotations shared by Work, Dimension and Fact, described once. Where a node typ
 
 * BigQuery has no transient table — any value other than `table` or `view` stops the deploy and the run with an **Unsupported Materialization Type** check.
 * *Not specified in the SQL editor → defaults to **table**.*
+* The [View](#view) node is always a view: it only accepts `view`.
 
 **Example:**
 
@@ -920,8 +1031,8 @@ BigQuery evaluates the expression **at the moment the statement runs** and store
 |--------------|---------------------------|----------------------------------|
 | First deployment (create) | Yes | day 0 + 30 = **day 30** |
 | Nothing changed on the node | No | day 30 — unchanged |
-| View: only other options changed (tags, description) — **Edit View Options** | No — only the changed options are sent | day 30 — unchanged |
-| Table: only the tags and / or the partition expiration changed — a single **Edit Table Options**, no clone | No — only the changed options are sent | day 30 — unchanged |
+| View: only the tags or the description changed — **Remove / Edit View Tags**, **Edit View Options** | No — only the changed options are sent | day 30 — unchanged |
+| Table: only the tags and / or the partition expiration changed — **Remove / Edit Table Tags**, **Edit Table Options**, no clone | No — only the changed options are sent | day 30 — unchanged |
 | Table: description or rounding mode changed — the table is rebuilt through the clone and **Edit Table Options** re-attaches the expiration | Yes | day 10 + 30 = **day 40** — moved forward |
 | The expression itself changed (e.g. `INTERVAL 60 DAY`) | Yes | day 10 + 60 = **day 70** |
 | Column change (add, drop, rename, type, PK) — the table is rebuilt through the clone and **Edit Table Options** re-applies the expiration | Yes | day 10 + 30 = **day 40** — moved forward |
@@ -958,7 +1069,7 @@ Sets the table's `default_rounding_mode`, used when values are written to NUMERI
 
 `@tag("<tagName>", "<tagValue>")`
 
-***(repeatable)*** Applies a Resource Manager tag to this table or view through its `OPTIONS(tags = [...])`.
+***(repeatable)*** Applies a Resource Manager tag to this table or view through its `OPTIONS(tags = [...])` when it is created.
 
 | **Parameter** | **Description** |
 |---|---|
@@ -968,7 +1079,12 @@ Sets the table's `default_rounding_mode`, used when values are written to NUMERI
 * **Prerequisite:** the tag key and value must already exist in GCP, and the deploying account needs permission to bind them.
 * A table or view holds **one value per tag key**. When the same key is applied more than once — even with different values, or written once as `env` and once as `<project>/env` — the **last** `@tag` for that key is applied, the earlier ones are ignored, and the non-failing **Warning: Duplicate Tags Found** lists each repeated key with the value applied. The deployment continues.
 * BigQuery has **no column-level tags** — a `@tag` on a column is not applied and raises the non-failing **Warning: Column Tags Ignored**; the deployment continues. Move the tag to the node to tag the whole table (column-level access control in BigQuery uses Data Catalog policy tags instead).
-* On a table, a tag change is applied with **Edit Table Options** on the live table (directly when only the tags / expirations change; after the copy when other changes go through the clone); on a view, with **Edit View Options** (only the changed options are sent).
+* On a redeploy, only the tags that changed are altered, so the deployment shows exactly which tag was touched:
+  * a tag removed from the node — **Remove Table Tags** / **Remove View Tags**: `SET OPTIONS(tags -= [('<project>/<tagName>', '<tagValue>')])`;
+  * a tag added, or its value changed — **Edit Table Tags** / **Edit View Tags**: `SET OPTIONS(tags += [('<project>/<tagName>', '<tagValue>')])` (`+=` replaces the value of an existing key);
+  * tags left unchanged on the node are not sent, so they keep their value.
+* On a table that goes through the clone, the copy in **Replace Table** drops every tag, so **Edit Table Tags** re-applies all the tags on the node with `tags += [...]` afterwards.
+* A view recreated with **Create View** (its definition changed) gets the full tag list in its `OPTIONS(tags = [...])`.
 
 **Example:**
 
@@ -1417,7 +1533,7 @@ BigQuery cannot set NOT NULL on an existing column or add a REQUIRED column to a
 A BigQuery column DEFAULT can only use constants and functions such as `GENERATE_UUID()` or `CURRENT_TIMESTAMP()` — a default built from other columns (for example a hash of the business key) fails at create. This is why the Dimension surrogate key uses `GENERATE_UUID()`.
 
 * **Tags and Table Expiration After an Alter**:  
-An alter rebuilds the table with `CREATE OR REPLACE TABLE … COPY` (**Clone Table**, then **Replace Table**). A table replaced by a copy loses its **tags** and its **table expiration** (the description, labels and rounding mode come from the copy; the partition expiration stays whatever the live table had — a changed one is set by **Edit Table Options** too), so every alter that goes through the clone ends with an extra **Edit Table Options** stage on the live table that re-attaches those two (and sets a changed partition expiration). Only the description and the rounding mode are set on the clone, in **Alter Table Options**, and carried over by the copy. A change to only the table expiration, tags and / or partition expiration needs no clone at all — just **Edit Table Options**:
+An alter rebuilds the table with `CREATE OR REPLACE TABLE … COPY` (**Clone Table**, then **Replace Table**). A table replaced by a copy loses its **tags** and its **table expiration** (the description, labels and rounding mode come from the copy; the partition expiration stays whatever the live table had — a changed one is set by **Edit Table Options** too), so every alter that goes through the clone ends with an extra **Edit Table Options** stage on the live table that re-attaches the expiration (and sets a changed partition expiration), and an **Edit Table Tags** stage that re-applies every tag on the node with `tags += [...]`. Only the description and the rounding mode are set on the clone, in **Alter Table Options**, and carried over by the copy. A change to only the table expiration, tags and / or partition expiration needs no clone at all — just **Edit Table Options** and / or **Remove Table Tags** / **Edit Table Tags**:
   * a **fixed** expiration (`@tableExpiration("2026-12-31")`) is set to the same timestamp again, so it does not change;
   * an **expression** expiration (`@tableExpiration("TIMESTAMP_ADD(CURRENT_TIMESTAMP(), INTERVAL 30 DAY)")`) is evaluated again at the time of the alter — the table now expires 30 days after the alter (the swap), not 30 days after it was first created;
   * a table rename goes through the same copy, so the renamed table gets its tags and expiration back the same way.
@@ -1475,6 +1591,10 @@ Common ways to use the SQL nodes. The SQL patterns under Work Examples (CTEs, wi
 * [Fact Last Modified SCD1](#fact-last-modified-scd1)
 * [Fact Upsert](#fact-upsert)
 * [Fact All Column Match](#fact-all-column-match)
+
+**View Examples**
+* [Sample View Node](#sample-view-node)
+* [Changing Tags on a View](#changing-tags-on-a-view)
 
 **BigQuery Table Options**
 * [Partition, Cluster Key, Primary Key, Tags and Expiration](#partition-cluster-key-primary-key-tags-and-expiration)
@@ -1973,6 +2093,61 @@ FROM {{ ref('SRC', 'ORDER_LINES') }} `ORDER_LINES`
 * Matching uses plain equality — a row with a NULL in any compared column never matches and is inserted on every run.
 * Two identical source rows that aren't in the target yet are both inserted — add `DISTINCT` to the SELECT if that's not wanted.
 
+#### View Examples
+
+##### Sample View Node
+
+A view with a description, an expiration, two tags, column descriptions and data quality tests. The tests run against the view on every Run.
+
+```sql
+@materializationType("view")
+@description("Region view")
+@tableExpiration("2999-12-31")
+@tag("env", "dev")
+@tag("cost_center", "finance")
+@tests("SELECT 1 FROM {{ this }} WHERE R_NAME IS NULL")
+SELECT
+    `R_REGIONKEY`                            AS `R_REGIONKEY`         @description("Region key") @not_null @uniqueness @min_max(0, 4),
+    `R_NAME`                                 AS `R_NAME`              @description("Region name") @empty,
+    `R_COMMENT`                              AS `R_COMMENT`
+FROM {{ ref('SRC', 'REGION') }} `REGION`
+```
+
+On the first deployment this creates (`<PROJECT>.<DATASET>` is the node's own location):
+
+```sql
+CREATE OR REPLACE VIEW `<PROJECT>`.`<DATASET>`.`V_REGION`
+(
+    `R_REGIONKEY` OPTIONS(description = 'Region key'),
+    `R_NAME` OPTIONS(description = 'Region name'),
+    `R_COMMENT`
+)
+OPTIONS(
+    expiration_timestamp = TIMESTAMP "2999-12-31 23:59:59",
+    tags = [('<PROJECT>/env', 'dev'), ('<PROJECT>/cost_center', 'finance')],
+    description = 'Region view'
+)
+AS
+SELECT `R_REGIONKEY` AS `R_REGIONKEY`, `R_NAME` AS `R_NAME`, `R_COMMENT` AS `R_COMMENT`
+FROM `<PROJECT>`.`<SRC_DATASET>`.`REGION` `REGION`
+```
+
+##### Changing Tags on a View
+
+Starting from the [Sample View Node](#sample-view-node), remove `@tag("cost_center", "finance")` and change `@tag("env", "dev")` to `@tag("env", "prod")`. The next deployment alters only those two tags; the view is not recreated:
+
+```sql
+-- Remove View Tags
+ALTER VIEW `<PROJECT>`.`<DATASET>`.`V_REGION`
+SET OPTIONS(tags -= [('<PROJECT>/cost_center', 'finance')])
+
+-- Edit View Tags
+ALTER VIEW `<PROJECT>`.`<DATASET>`.`V_REGION`
+SET OPTIONS(tags += [('<PROJECT>/env', 'prod')])
+```
+
+The same `tags -=` / `tags +=` stages (**Remove Table Tags** / **Edit Table Tags**) are used on Work, Dimension and Fact tables and views.
+
 #### BigQuery Table Options
 
 ##### Partition, Cluster Key, Primary Key, Tags and Expiration
@@ -2023,7 +2198,7 @@ OPTIONS(
 * `LOAD_DATE` carries the column-level `@partitionBy` — a DATE column is used as-is. The partition could equally be set on the node, e.g. `@partitionBy("LOAD_DATE")` — but not both.
 * The tag names have no `/`, so they are qualified with the project of the node's location.
 * A NOT NULL column whose source can hold NULLs fails the load ("Required field … cannot be null") — `COALESCE` it, as `N_REGIONKEY` does here.
-* On a later deployment, a tag or expiration change runs only **Edit Table Options**; a description or rounding mode change goes through the clone (**Alter Table Options**); a partition or cluster key change recreates the table — see [Altering the Work Tables](#altering-the-work-tables).
+* On a later deployment, an expiration change runs only **Edit Table Options** and a tag change only **Remove Table Tags** (`tags -=`) / **Edit Table Tags** (`tags +=`); a description or rounding mode change goes through the clone (**Alter Table Options**); a partition or cluster key change recreates the table — see [Altering the Work Tables](#altering-the-work-tables).
 
 ---
 
@@ -2046,6 +2221,12 @@ OPTIONS(
 * [Node definition](https://github.com/coalesceio/big-query-base-node-types-sql/blob/main/nodeTypes/Fact-SQLFact/definition.yml)
 * [Create Template](https://github.com/coalesceio/big-query-base-node-types-sql/blob/main/nodeTypes/Fact-SQLFact/create.sql.j2)
 * [Run Template](https://github.com/coalesceio/big-query-base-node-types-sql/blob/main/nodeTypes/Fact-SQLFact/run.sql.j2)
+
+#### View
+
+* [Node definition](https://github.com/coalesceio/big-query-base-node-types-sql/blob/main/nodeTypes/View-SQLView/definition.yml)
+* [Create Template](https://github.com/coalesceio/big-query-base-node-types-sql/blob/main/nodeTypes/View-SQLView/create.sql.j2)
+* [Run Template](https://github.com/coalesceio/big-query-base-node-types-sql/blob/main/nodeTypes/View-SQLView/run.sql.j2)
 
 #### Macro
 
